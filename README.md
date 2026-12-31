@@ -75,7 +75,7 @@ A few settings are only in the file:
 | `LOG_LEVEL_FILE` | `DEBUG` | How much to write to the log file. |
 | `LOG_MAX_BYTES` | `5242880` | Size at which a new log file is started. |
 | `LOG_MAX_FILES` | `3` | How many old log files to keep. |
-| `DISCORD_CLIENT_ID` | | The Discord application to use, which provides the name and images. |
+| `DISCORD_CLIENT_ID` | | The Discord application to use, which provides the name and the images in `assets/discord`. |
 | `JELLYFIN_DEVICE_ID` | | The device ID to use instead of a generated one. |
 
 ## Services it contacts
@@ -95,9 +95,14 @@ server, if it uses HTTPS, and with poster padding they go through
 [GNU General Public License, version 3](LICENSE). Parts come from software under the
 MIT License, see [NOTICE](NOTICE).
 
-The code was written by an AI (Claude) at the direction of duckaleuze. The logo was
-made by duckaleuze, based on the logos of Rust and Discord, which are trademarks of
-their owners.
+The code was written by an AI (Claude) at the direction of duckaleuze.
 
-Not affiliated with or endorsed by Jellyfin, Discord or Rust. This product uses the
+The logo was made by duckaleuze. It is based on the
+[Jellyfin logo](https://github.com/jellyfin/jellyfin-ux) by the Jellyfin contributors
+and the Discord logo. The images in `assets/discord` show the Jellyfin logo on a dark
+background. The Jellyfin logo and these adaptations of it are under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Logos and names are
+trademarks of their owners.
+
+Not affiliated with or endorsed by Jellyfin or Discord. This product uses the
 TMDB API but is not endorsed or certified by TMDB.
