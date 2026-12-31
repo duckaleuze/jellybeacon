@@ -13,8 +13,8 @@ use crate::metadata::{self, Links, Metadata};
 use crate::signal::{Exit, Signal, now};
 
 /// The default Discord application, which provides the name "Jellyfin" and the
-/// images below.
-const CLIENT_ID: &str = "1238889120672120853";
+/// images below. They are also in `assets/discord`.
+const CLIENT_ID: &str = "1588163530899591241";
 const DEFAULT_IMAGE: &str = "large_image";
 const LOGO_IMAGE: &str = "small_image";
 const PAUSED_IMAGE: &str = "media_paused";
