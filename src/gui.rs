@@ -10,9 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use eframe::egui::{
-    self, Align, Button, Color32, ComboBox, CornerRadius, Frame, Id, Layout, Margin, Modal,
-    Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2, ViewportCommand,
-    vec2,
+    self, Align, Button, Color32, ComboBox, CornerRadius, Frame, Id, Layout, Margin, Modal, Panel,
+    Rect, Response, RichText, ScrollArea, Sense, Shadow, Stroke, StrokeKind, TextEdit,
+    TextureHandle, Ui, Vec2, ViewportCommand, vec2,
 };
 
 use crate::config::{Config, Ini, split_list};
@@ -20,17 +20,20 @@ use crate::jellyfin::{Jellyfin, Library};
 use crate::log::Level;
 use crate::{Options, autostart, daemon};
 
-const BACKGROUND: Color32 = Color32::from_rgb(36, 36, 36);
-const PANEL: Color32 = Color32::from_rgb(43, 43, 43);
-const FIELD: Color32 = Color32::from_rgb(52, 54, 56);
-const FIELD_OFF: Color32 = Color32::from_rgb(42, 45, 46);
-const BORDER: Color32 = Color32::from_rgb(86, 91, 94);
-const TEXT: Color32 = Color32::from_rgb(220, 228, 232);
-const TEXT_OFF: Color32 = Color32::from_rgb(122, 132, 137);
-const ACCENT: Color32 = Color32::from_rgb(31, 106, 165);
-const ACCENT_DARK: Color32 = Color32::from_rgb(20, 72, 112);
-const HOVER: Color32 = Color32::from_rgb(61, 174, 233);
+// The colors of the logo: orange on black. Orange marks what is active.
+const BAR: Color32 = Color32::from_rgb(9, 10, 11);
+const BACKGROUND: Color32 = Color32::from_rgb(14, 15, 17);
+const FIELD: Color32 = Color32::from_rgb(22, 24, 27);
+const RAISED: Color32 = Color32::from_rgb(33, 36, 40);
+const BORDER: Color32 = Color32::from_rgb(42, 45, 50);
+const BORDER_HOVER: Color32 = Color32::from_rgb(82, 88, 97);
+const TEXT: Color32 = Color32::from_rgb(230, 232, 235);
+const TEXT_OFF: Color32 = Color32::from_rgb(139, 146, 155);
+const ACCENT: Color32 = Color32::from_rgb(246, 77, 0);
+const ACCENT_HOVER: Color32 = Color32::from_rgb(255, 112, 41);
+const RUNNING: Color32 = Color32::from_rgb(63, 185, 80);
 const ROW: f32 = 28.0;
+const COMBO: f32 = 112.0;
 
 /// Changes made in quick succession are applied together.
 const APPLY_DELAY: Duration = Duration::from_millis(800);
@@ -60,10 +63,10 @@ const SWITCHES: [(&str, bool); 12] = [
 ];
 
 const MEDIA: [(&str, &str); 4] = [
-    ("Movies", "Display Movies"),
-    ("Shows", "Display Shows"),
-    ("Music", "Display Music"),
-    ("LiveTV", "Display Live TV"),
+    ("Movies", "Movies"),
+    ("Shows", "Shows"),
+    ("Music", "Music"),
+    ("LiveTV", "Live TV"),
 ];
 
 struct Number {
@@ -269,6 +272,7 @@ struct App {
     apply_at: Option<Instant>,
     dialog: Option<Dialog>,
     closing: bool,
+    logo: Option<TextureHandle>,
 }
 
 pub fn run(options: Options) -> ExitCode {
@@ -294,8 +298,8 @@ pub fn run(options: Options) -> ExitCode {
         .with_title(concat!("Jellybeacon v", env!("CARGO_PKG_VERSION")))
         .with_app_id("jellybeacon")
         .with_icon(icon.unwrap_or_default())
-        .with_inner_size([880.0, 660.0])
-        .with_min_inner_size([880.0, 660.0]);
+        .with_inner_size([940.0, 710.0])
+        .with_min_inner_size([880.0, 480.0]);
     let native = eframe::NativeOptions {
         viewport,
         ..Default::default()
@@ -331,6 +335,7 @@ pub fn run(options: Options) -> ExitCode {
                 apply_at: None,
                 dialog: None,
                 closing: false,
+                logo: load_logo(&cc.egui_ctx),
             }))
         }),
     );
@@ -343,17 +348,26 @@ pub fn run(options: Options) -> ExitCode {
     }
 }
 
+fn load_logo(ctx: &egui::Context) -> Option<TextureHandle> {
+    let data = include_bytes!("../assets/tray_active.png");
+    let icon = eframe::icon_data::from_png_bytes(data).ok()?;
+    let size = [icon.width as usize, icon.height as usize];
+    let image = egui::ColorImage::from_rgba_unmultiplied(size, &icon.rgba);
+    Some(ctx.load_texture("logo", image, egui::TextureOptions::LINEAR))
+}
+
 fn set_style(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
     ctx.all_styles_mut(|style| {
         for (kind, font) in &mut style.text_styles {
             font.size = match kind {
                 egui::TextStyle::Small => 11.0,
-                egui::TextStyle::Heading => 15.0,
+                egui::TextStyle::Monospace => 12.0,
+                egui::TextStyle::Heading => 16.0,
                 _ => 13.0,
             };
         }
-        style.spacing.item_spacing = vec2(8.0, 8.0);
+        style.spacing.item_spacing = vec2(8.0, 6.0);
         style.spacing.button_padding = vec2(10.0, 5.0);
         style.spacing.interact_size.y = ROW;
         style.spacing.tooltip_width = 320.0;
@@ -361,35 +375,53 @@ fn set_style(ctx: &egui::Context) {
 
         let visuals = &mut style.visuals;
         visuals.panel_fill = BACKGROUND;
-        visuals.window_fill = BACKGROUND;
-        visuals.window_stroke = Stroke::new(1.0, BORDER);
-        visuals.extreme_bg_color = PANEL;
+        visuals.window_fill = FIELD;
+        visuals.window_stroke = Stroke::new(1.0, BORDER_HOVER);
+        visuals.window_corner_radius = CornerRadius::ZERO;
+        visuals.menu_corner_radius = CornerRadius::ZERO;
+        visuals.window_shadow = Shadow::NONE;
+        visuals.popup_shadow = Shadow::NONE;
+        visuals.extreme_bg_color = FIELD;
         visuals.override_text_color = None;
-        visuals.hyperlink_color = HOVER;
-        visuals.selection.bg_fill = ACCENT;
-        visuals.selection.stroke = Stroke::new(1.0, Color32::WHITE);
+        visuals.hyperlink_color = ACCENT_HOVER;
+        visuals.text_cursor.stroke = Stroke::new(1.0, ACCENT);
+        visuals.selection.bg_fill = ACCENT.gamma_multiply(0.45);
+        visuals.selection.stroke = Stroke::new(1.0, ACCENT);
         let widgets = &mut visuals.widgets;
         for (widget, fill, border) in [
-            (&mut widgets.noninteractive, PANEL, BORDER),
+            (&mut widgets.noninteractive, BACKGROUND, BORDER),
             (&mut widgets.inactive, FIELD, BORDER),
-            (&mut widgets.hovered, FIELD, HOVER),
-            (&mut widgets.active, ACCENT, ACCENT),
-            (&mut widgets.open, FIELD, ACCENT),
+            (&mut widgets.hovered, RAISED, BORDER_HOVER),
+            (&mut widgets.active, RAISED, ACCENT),
+            (&mut widgets.open, RAISED, ACCENT),
         ] {
             widget.bg_fill = fill;
             widget.weak_bg_fill = fill;
             widget.bg_stroke = Stroke::new(1.0, border);
             widget.fg_stroke = Stroke::new(1.0, TEXT);
-            widget.corner_radius = CornerRadius::same(4);
+            widget.corner_radius = CornerRadius::ZERO;
             widget.expansion = 0.0;
         }
     });
 }
 
-fn header(ui: &mut Ui, text: &str) {
-    ui.add_space(6.0);
-    ui.vertical_centered(|ui| {
-        ui.label(RichText::new(text).heading().color(Color32::WHITE));
+/// The title of a group of settings, with a line below.
+fn section(ui: &mut Ui, text: &str) {
+    if ui.cursor().top() > ui.max_rect().top() {
+        ui.add_space(12.0);
+    }
+    ui.label(RichText::new(text).strong().color(Color32::WHITE));
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(rect, 0.0, BORDER);
+    ui.add_space(2.0);
+}
+
+/// A name on the left, and what `add` adds on the right.
+fn row(ui: &mut Ui, text: &str, key: &str, add: impl FnOnce(&mut Ui)) {
+    let size = vec2(ui.available_width(), ROW);
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        with_tooltip(ui.label(text), key);
+        ui.with_layout(Layout::right_to_left(Align::Center), add);
     });
 }
 
@@ -400,22 +432,32 @@ fn with_tooltip(response: Response, key: &str) -> Response {
     }
 }
 
-/// A blue button.
-fn button(ui: &mut Ui, text: &str, size: Vec2) -> Response {
+/// The main button, which stands out.
+fn accent_button(ui: &mut Ui, text: &str, size: Vec2) -> Response {
     ui.scope(|ui| {
         let widgets = &mut ui.visuals_mut().widgets;
         for (widget, fill) in [
             (&mut widgets.inactive, ACCENT),
-            (&mut widgets.hovered, ACCENT_DARK),
-            (&mut widgets.active, ACCENT_DARK),
+            (&mut widgets.hovered, ACCENT_HOVER),
+            (&mut widgets.active, ACCENT),
         ] {
             widget.weak_bg_fill = fill;
             widget.bg_stroke = Stroke::NONE;
-            widget.fg_stroke.color = Color32::WHITE;
         }
+        // Dark text is easier to read on orange than white.
+        let text = RichText::new(text).strong().color(BAR);
         ui.add_sized(size, Button::new(text))
     })
     .inner
+}
+
+fn button(ui: &mut Ui, text: &str, size: Vec2) -> Response {
+    ui.add_sized(size, Button::new(text))
+}
+
+fn save_button(ui: &mut Ui) -> Response {
+    let size = vec2(ui.available_width(), ROW);
+    accent_button(ui, "Save Selection", size)
 }
 
 fn wide_button(ui: &mut Ui, text: &str) -> Response {
@@ -423,15 +465,11 @@ fn wide_button(ui: &mut Ui, text: &str) -> Response {
     button(ui, text, size)
 }
 
-fn checkbox(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
-    const BOX: f32 = 20.0;
-    let color = ui.visuals().widgets.inactive.fg_stroke.color;
-    let galley = ui.painter().layout_no_wrap(
-        text.to_owned(),
-        egui::TextStyle::Body.resolve(ui.style()),
-        color,
-    );
-    let size = vec2(BOX + 7.0 + galley.size().x, BOX.max(galley.size().y));
+/// A name on the left and a switch on the right.
+fn toggle(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
+    const SWITCH: Vec2 = vec2(32.0, 16.0);
+    const KNOB: f32 = 10.0;
+    let size = vec2(ui.available_width(), 24.0);
     let (rect, mut response) = ui.allocate_exact_size(size, Sense::click());
     if response.clicked() {
         *on = !*on;
@@ -441,67 +479,105 @@ fn checkbox(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
         egui::WidgetInfo::selected(egui::Role::CheckBox, ui.is_enabled(), *on, text)
     });
 
-    let square = egui::Rect::from_min_size(rect.min, Vec2::splat(BOX));
     let highlighted = response.hovered() || response.has_focus();
-    let (fill, border) = match (*on, highlighted) {
-        (true, false) => (ACCENT, ACCENT),
-        (true, true) => (ACCENT, HOVER),
-        (false, false) => (FIELD, BORDER),
-        (false, true) => (FIELD, HOVER),
+    let position = ui.ctx().animate_bool_responsive(response.id, *on);
+    let track = Rect::from_min_size(
+        egui::pos2(rect.right() - SWITCH.x, rect.center().y - SWITCH.y / 2.0),
+        SWITCH,
+    );
+    let (fill, border, knob) = match (*on, highlighted) {
+        (true, false) => (ACCENT, ACCENT, BAR),
+        (true, true) => (ACCENT_HOVER, ACCENT_HOVER, BAR),
+        (false, false) => (FIELD, BORDER, TEXT_OFF),
+        (false, true) => (RAISED, BORDER_HOVER, TEXT),
     };
+    let color = if highlighted { Color32::WHITE } else { TEXT };
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = track.left() - rect.left() - 8.0;
+    let galley = ui.fonts_mut(|fonts| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+        fonts.layout_job(job)
+    });
     let painter = ui.painter();
+    let text_at = egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0);
+    painter.galley(text_at, galley, color);
     painter.rect(
-        square,
-        4.0,
+        track,
+        0.0,
         fill,
-        Stroke::new(1.5, border),
+        Stroke::new(1.0, border),
         StrokeKind::Inside,
     );
-    if *on {
-        let at = |x: f32, y: f32| square.min + vec2(x, y) * BOX;
-        let points = vec![at(0.27, 0.52), at(0.43, 0.68), at(0.74, 0.34)];
-        painter.line(points, Stroke::new(2.0, Color32::WHITE));
-    }
-    let text_at = egui::pos2(square.max.x + 7.0, rect.center().y - galley.size().y / 2.0);
-    painter.galley(text_at, galley, color);
+    let margin = (SWITCH.y - KNOB) / 2.0;
+    let x = track.left() + margin + position * (SWITCH.x - 2.0 * margin - KNOB);
+    let knob_rect = Rect::from_min_size(egui::pos2(x, track.top() + margin), Vec2::splat(KNOB));
+    painter.rect_filled(knob_rect, 0.0, knob);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// Two buttons side by side, of which one is chosen.
-fn segmented(ui: &mut Ui, allow: &mut bool, key: &str) {
+/// One of several buttons side by side, underlined if chosen.
+fn choice(ui: &mut Ui, text: &str, size: Vec2, chosen: bool) -> Response {
+    let text = RichText::new(text).color(if chosen { TEXT } else { TEXT_OFF });
+    let mut button = Button::new(text);
+    if chosen {
+        button = button.fill(RAISED);
+    }
+    let response = ui.add_sized(size, button);
+    if chosen {
+        let mut line = response.rect;
+        line.min.y = line.max.y - 2.0;
+        ui.painter().rect_filled(line, 0.0, ACCENT);
+    }
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+/// Whether the chosen items are allowed or denied.
+fn filter_mode(ui: &mut Ui, allow: &mut bool, key: &str) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         let size = vec2(ui.available_width() / 2.0, ROW);
         for (value, text) in [(false, "Denylist"), (true, "Allowlist")] {
-            let chosen = *allow == value;
-            let (left, right) = if value { (0, 4) } else { (4, 0) };
-            let button = Button::new(RichText::new(text).color(if chosen {
-                Color32::WHITE
-            } else {
-                TEXT_OFF
-            }))
-            .fill(if chosen { ACCENT } else { PANEL })
-            .stroke(Stroke::new(1.0, if chosen { ACCENT } else { BORDER }))
-            .corner_radius(CornerRadius {
-                nw: left,
-                sw: left,
-                ne: right,
-                se: right,
-            });
-            if with_tooltip(ui.add_sized(size, button), key).clicked() {
+            if with_tooltip(choice(ui, text, size, *allow == value), key).clicked() {
                 *allow = value;
             }
         }
     });
 }
 
+/// A list to pick one option from.
+fn combo<T: PartialEq + Copy>(
+    ui: &mut Ui,
+    id: &str,
+    value: &mut T,
+    options: &[T],
+    name: impl Fn(T) -> String,
+) -> Response {
+    ComboBox::from_id_salt(id)
+        .selected_text(name(*value))
+        .width(COMBO)
+        .icon(|ui, rect, visuals, _| {
+            let at = |x: f32, y: f32| rect.center() + vec2(x, y);
+            let points = vec![at(-4.0, -2.0), at(0.0, 2.0), at(4.0, -2.0)];
+            ui.painter()
+                .line(points, Stroke::new(1.5, visuals.fg_stroke.color));
+        })
+        .show_ui(ui, |ui| {
+            ui.visuals_mut().selection.bg_fill = RAISED;
+            ui.visuals_mut().selection.stroke.color = ACCENT_HOVER;
+            for option in options {
+                ui.selectable_value(value, *option, name(*option));
+            }
+        })
+        .response
+}
+
 fn log_color(level: Level) -> Color32 {
     match level {
-        Level::Debug => Color32::from_rgb(149, 165, 166),
-        Level::Verbose => Color32::from_rgb(155, 89, 182),
-        Level::Info => HOVER,
-        Level::Warning => Color32::from_rgb(246, 116, 0),
-        Level::Error | Level::Critical => Color32::from_rgb(218, 68, 83),
+        Level::Debug | Level::Verbose => TEXT_OFF,
+        Level::Info => RUNNING,
+        Level::Warning => Color32::from_rgb(230, 180, 60),
+        Level::Error | Level::Critical => Color32::from_rgb(255, 92, 92),
     }
 }
 
@@ -634,7 +710,7 @@ impl App {
         let text = &mut self.form.fields[index.expect("known setting")];
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
-            with_tooltip(ui.label(label), key);
+            with_tooltip(ui.label(RichText::new(label).color(TEXT_OFF)), key);
             let locked = self.connected;
             let color = if locked { TEXT_OFF } else { TEXT };
             let edit = TextEdit::singleline(text)
@@ -643,7 +719,7 @@ impl App {
                 .id(Id::unique(key))
                 .interactive(!locked)
                 .text_color(color)
-                .background_color(if locked { FIELD_OFF } else { FIELD })
+                .background_color(if locked { BACKGROUND } else { FIELD })
                 .align(egui::Align2::LEFT_CENTER)
                 .margin(Margin::symmetric(8, 4))
                 .desired_width(f32::INFINITY)
@@ -653,129 +729,156 @@ impl App {
     }
 
     fn switch(&mut self, ui: &mut Ui, key: &str, text: &str) {
-        with_tooltip(checkbox(ui, self.form.switch(key), text), key);
+        with_tooltip(toggle(ui, self.form.switch(key), text), key);
     }
 
-    fn jellyfin_column(&mut self, ui: &mut Ui) {
-        header(ui, "Jellyfin Settings");
-        let hint = "Leave Blank for Quick Connect";
-        self.field(ui, "JELLYFIN_HOST", "Jellyfin Host", "", false);
-        self.field(ui, "JELLYFIN_API_KEY", "Jellyfin API Key", hint, true);
-        self.field(ui, "JELLYFIN_USERNAME", "Jellyfin Username", hint, false);
-
-        let group = Frame::new()
-            .fill(PANEL)
-            .stroke(Stroke::new(1.0, BORDER))
-            .corner_radius(6)
-            .inner_margin(6);
-        group.show(ui, |ui| {
-            segmented(ui, &mut self.form.library_allow, "LIBRARY_FILTER_MODE");
-            if wide_button(ui, "Select Libraries").clicked() {
-                self.open_libraries(ui.ctx());
+    fn top_bar(&mut self, ui: &mut Ui) {
+        ui.horizontal_centered(|ui| {
+            if let Some(logo) = &self.logo {
+                ui.image((logo.id(), Vec2::splat(28.0)));
             }
-        });
-        group.show(ui, |ui| {
-            segmented(ui, &mut self.form.tag_allow, "TAG_FILTER_MODE");
-            if wide_button(ui, "Select Tags").clicked() {
-                self.dialog = Some(Dialog::Tags {
-                    input: String::new(),
-                    tags: self.form.tags.clone(),
-                });
-            }
-        });
+            ui.label(RichText::new("Jellybeacon").heading().color(Color32::WHITE));
+            ui.label(RichText::new(concat!("v", env!("CARGO_PKG_VERSION"))).color(TEXT_OFF));
 
-        group.show(ui, |ui| {
-            ui.set_min_size(ui.available_size());
-            ScrollArea::vertical()
-                .stick_to_bottom(true)
-                .auto_shrink(false)
-                .show(ui, |ui| {
-                    ui.style_mut().interaction.selectable_labels = true;
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    for (level, message) in &self.log {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.spacing_mut().item_spacing.x = 0.0;
-                            ui.spacing_mut().interact_size.y = 0.0;
-                            ui.colored_label(log_color(*level), level.name());
-                            if message.starts_with("http") && !message.contains(' ') {
-                                ui.label(": ");
-                                ui.hyperlink(message);
-                            } else {
-                                ui.label(format!(": {message}"));
-                            }
-                        });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let size = vec2(COMBO, 30.0);
+                if self.connected {
+                    if button(ui, "Disconnect", size).clicked() {
+                        self.send("disconnect");
                     }
-                });
+                } else if accent_button(ui, "Connect", size).clicked() {
+                    self.save();
+                    self.apply_at = None;
+                    self.send("connect");
+                }
+                ui.add_space(8.0);
+                let (text, color) = if self.connected {
+                    ("Running", RUNNING)
+                } else {
+                    ("Stopped", TEXT_OFF)
+                };
+                ui.label(RichText::new(text).color(TEXT_OFF));
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
+                ui.painter().rect_filled(rect, 0.0, color);
+            });
         });
     }
 
-    fn artwork_column(&mut self, ui: &mut Ui) {
-        header(ui, "TMDB Settings");
-        let hint = "Leave Blank to Disable";
-        self.field(ui, "TMDB_API_KEY", "TMDB API Key", hint, true);
-        self.field(ui, "TMDB_LANGUAGES", "TMDB Language(s)", hint, false);
-
-        header(ui, "Poster Settings");
-        self.switch(ui, "ALWAYS_USE_TMDB", "Always Use The Movie Database");
-        self.switch(ui, "SEASON_OVER_SERIES", "Prefer Season Poster Over Series");
-        self.switch(ui, "TEXTLESS_POSTERS", "Prefer Textless TMDB Posters");
+    fn log_panel(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.label("Poster Padding");
-            let combo = ComboBox::from_id_salt("padding")
-                .selected_text(self.form.padding)
-                .width(126.0)
-                .show_ui(ui, |ui| {
-                    for option in PADDINGS {
-                        ui.selectable_value(&mut self.form.padding, option, option);
+            ui.label(RichText::new("Log").strong().color(Color32::WHITE));
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                for (text, is_log) in [("Open Log", true), ("Open INI", false)] {
+                    if button(ui, text, vec2(84.0, ROW)).clicked() {
+                        let path = if is_log {
+                            &self.options.log_path
+                        } else {
+                            &self.options.ini_path
+                        };
+                        if let Err(e) = open_file(path) {
+                            self.report(format!("Failed to Open File: {e}"));
+                        }
                     }
-                });
-            with_tooltip(combo.response, "POSTER_PADDING");
+                }
+            });
         });
-
-        header(ui, "Album Cover Settings");
-        let text = "Search MusicBrainz for Missing IDs";
-        self.switch(ui, "SEARCH_MUSICBRAINZ", text);
-        let text = "Always Use The Cover Art Archive";
-        self.switch(ui, "ALWAYS_USE_COVERART", text);
-        let text = "Prefer Release Cover Over Group";
-        self.switch(ui, "RELEASE_OVER_GROUP", text);
-
-        header(ui, "Media Type Settings");
-        egui::Grid::new("media")
-            .num_columns(2)
-            .spacing([16.0, 8.0])
+        ScrollArea::vertical()
+            .id_salt("log")
+            .stick_to_bottom(true)
+            .auto_shrink(false)
             .show(ui, |ui| {
-                for (i, (_, text)) in MEDIA.iter().enumerate() {
-                    checkbox(ui, &mut self.form.media[i], text);
-                    if i % 2 == 1 {
-                        ui.end_row();
-                    }
+                ui.style_mut().interaction.selectable_labels = true;
+                ui.spacing_mut().item_spacing.y = 4.0;
+                ui.spacing_mut().interact_size.y = 0.0;
+                for (level, message) in &self.log {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        let name = RichText::new(level.name()).monospace();
+                        ui.label(name.color(log_color(*level)));
+                        let text = RichText::new(message).monospace();
+                        if message.starts_with("http") && !message.contains(' ') {
+                            ui.hyperlink_to(text, message);
+                        } else {
+                            ui.label(text.color(TEXT));
+                        }
+                    });
                 }
             });
     }
 
-    fn system_column(&mut self, ui: &mut Ui) {
-        header(ui, "Discord Settings");
-        self.switch(ui, "SHOW_JELLYFIN_LOGO", "Show Small Jellyfin Logo");
-        self.switch(ui, "SHOW_SERVER_NAME", "Show Jellyfin Server Name");
-        self.switch(ui, "SHOW_GENERIC_STATUS", "Show Generic Status Only");
-        self.switch(ui, "IMDB_EXTERNAL_LINKS", "Prefer IMDb External Links");
+    fn jellyfin_column(&mut self, ui: &mut Ui) {
+        section(ui, "Jellyfin");
+        let hint = "Leave Blank for Quick Connect";
+        self.field(ui, "JELLYFIN_HOST", "Host", "", false);
+        self.field(ui, "JELLYFIN_API_KEY", "API Key", hint, true);
+        self.field(ui, "JELLYFIN_USERNAME", "Username", hint, false);
+
+        section(ui, "Media Types");
         ui.horizontal(|ui| {
-            ui.label("Music Status Display");
-            let name = |field: &str| format!("{field} Name");
-            let combo = ComboBox::from_id_salt("music")
-                .selected_text(name(self.form.music_field))
-                .width(126.0)
-                .show_ui(ui, |ui| {
-                    for option in MUSIC_FIELDS {
-                        ui.selectable_value(&mut self.form.music_field, option, name(option));
-                    }
-                });
-            with_tooltip(combo.response, "MUSIC_STATUS_FIELD");
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let size = vec2((ui.available_width() - 12.0) / 4.0, ROW);
+            for ((_, text), on) in MEDIA.iter().zip(&mut self.form.media) {
+                if choice(ui, text, size, *on).clicked() {
+                    *on = !*on;
+                }
+            }
         });
 
-        header(ui, "System Settings");
-        if checkbox(ui, &mut self.autostart, "Open Jellybeacon on Startup").changed()
+        section(ui, "Libraries");
+        filter_mode(ui, &mut self.form.library_allow, "LIBRARY_FILTER_MODE");
+        let text = format!("Select Libraries ({})", self.form.libraries.len());
+        if wide_button(ui, &text).clicked() {
+            self.open_libraries(ui.ctx());
+        }
+
+        section(ui, "Tags");
+        filter_mode(ui, &mut self.form.tag_allow, "TAG_FILTER_MODE");
+        let text = format!("Select Tags ({})", self.form.tags.len());
+        if wide_button(ui, &text).clicked() {
+            self.dialog = Some(Dialog::Tags {
+                input: String::new(),
+                tags: self.form.tags.clone(),
+            });
+        }
+    }
+
+    fn artwork_column(&mut self, ui: &mut Ui) {
+        section(ui, "TMDB");
+        let hint = "Leave Blank to Disable";
+        self.field(ui, "TMDB_API_KEY", "API Key", hint, true);
+        self.field(ui, "TMDB_LANGUAGES", "Languages", hint, false);
+
+        section(ui, "Posters");
+        self.switch(ui, "ALWAYS_USE_TMDB", "Always Use TMDB");
+        self.switch(ui, "SEASON_OVER_SERIES", "Prefer Season Over Series");
+        self.switch(ui, "TEXTLESS_POSTERS", "Prefer Textless");
+        row(ui, "Padding", "POSTER_PADDING", |ui| {
+            let value = &mut self.form.padding;
+            let response = combo(ui, "padding", value, &PADDINGS, str::to_owned);
+            with_tooltip(response, "POSTER_PADDING");
+        });
+
+        section(ui, "Album Covers");
+        self.switch(ui, "SEARCH_MUSICBRAINZ", "Search MusicBrainz for IDs");
+        self.switch(ui, "ALWAYS_USE_COVERART", "Always Use Cover Art Archive");
+        self.switch(ui, "RELEASE_OVER_GROUP", "Prefer Release Over Group");
+    }
+
+    fn system_column(&mut self, ui: &mut Ui) {
+        section(ui, "Discord");
+        self.switch(ui, "SHOW_JELLYFIN_LOGO", "Show Small Jellyfin Logo");
+        self.switch(ui, "SHOW_SERVER_NAME", "Show Server Name");
+        self.switch(ui, "SHOW_GENERIC_STATUS", "Show Generic Status Only");
+        self.switch(ui, "IMDB_EXTERNAL_LINKS", "Prefer IMDb Links");
+        row(ui, "Music Status", "MUSIC_STATUS_FIELD", |ui| {
+            let value = &mut self.form.music_field;
+            let name = |field| format!("{field} Name");
+            let response = combo(ui, "music", value, &MUSIC_FIELDS, name);
+            with_tooltip(response, "MUSIC_STATUS_FIELD");
+        });
+
+        section(ui, "System");
+        if toggle(ui, &mut self.autostart, "Open on Startup").changed()
             && let Err(e) = autostart::set(self.autostart)
         {
             self.report(format!("Failed to Change Startup: {e}"));
@@ -783,61 +886,33 @@ impl App {
         }
         self.switch(ui, "START_MINIMIZED", "Start Minimized (If Connected)");
         ui.add_enabled_ui(self.has_tray, |ui| {
-            let text = "Close Button Minimizes to Tray";
-            self.switch(ui, "MINIMIZE_ON_CLOSE", text);
+            self.switch(ui, "MINIMIZE_ON_CLOSE", "Close to Tray");
         })
         .response
         .on_disabled_hover_text("This desktop environment does not have a system tray.");
 
-        header(ui, "Advanced Settings");
-        egui::Grid::new("advanced")
-            .num_columns(2)
-            .spacing([8.0, 8.0])
-            .show(ui, |ui| {
-                for (number, value) in NUMBERS.iter().zip(&mut self.form.numbers) {
-                    with_tooltip(ui.label(number.label), number.key);
-                    ui.horizontal(|ui| {
-                        if button(ui, "-", Vec2::splat(ROW)).clicked() {
-                            *value = (*value - 1).max(number.min);
-                        }
-                        let drag = egui::DragValue::new(value)
-                            .range(number.min..=9999)
-                            .suffix("s")
-                            .update_while_editing(false);
-                        with_tooltip(ui.add_sized([54.0, ROW], drag), number.key);
-                        if button(ui, "+", Vec2::splat(ROW)).clicked() {
-                            *value = (*value + 1).min(9999);
-                        }
-                    });
-                    ui.end_row();
+        section(ui, "Advanced");
+        for (number, value) in NUMBERS.iter().zip(&mut self.form.numbers) {
+            row(ui, number.label, number.key, |ui| {
+                // From right to left.
+                ui.spacing_mut().item_spacing.x = 0.0;
+                if button(ui, "+", Vec2::splat(ROW)).clicked() {
+                    *value = (*value + 1).min(9999);
                 }
-                ui.label("Console Log Level");
-                ComboBox::from_id_salt("level")
-                    .selected_text(self.form.log_level.name())
-                    .width(126.0)
-                    .show_ui(ui, |ui| {
-                        for level in Level::ALL {
-                            ui.selectable_value(&mut self.form.log_level, level, level.name());
-                        }
-                    });
-                ui.end_row();
+                let drag = egui::DragValue::new(value)
+                    .range(number.min..=9999)
+                    .suffix("s")
+                    .update_while_editing(false);
+                let size = [COMBO - 2.0 * ROW, ROW];
+                with_tooltip(ui.add_sized(size, drag), number.key);
+                if button(ui, "\u{2212}", Vec2::splat(ROW)).clicked() {
+                    *value = (*value - 1).max(number.min);
+                }
             });
-
-        ui.add_space(4.0);
-        ui.horizontal(|ui| {
-            let size = vec2((ui.available_width() - 8.0) / 2.0, ROW);
-            for (text, is_log) in [("Open INI", false), ("Open Log", true)] {
-                if button(ui, text, size).clicked() {
-                    let path = if is_log {
-                        &self.options.log_path
-                    } else {
-                        &self.options.ini_path
-                    };
-                    if let Err(e) = open_file(path) {
-                        self.report(format!("Failed to Open File: {e}"));
-                    }
-                }
-            }
+        }
+        row(ui, "Log Level", "", |ui| {
+            let name = |level: Level| level.name().to_owned();
+            combo(ui, "level", &mut self.form.log_level, &Level::ALL, name);
         });
     }
 
@@ -875,13 +950,17 @@ impl App {
             return;
         };
         let mut save = false;
-        let response = Modal::new(Id::unique("dialog")).show(ctx, |ui| {
-            ui.set_width(250.0);
-            let allow = match dialog {
-                Dialog::Libraries { .. } => self.form.library_allow,
-                Dialog::Tags { .. } => self.form.tag_allow,
+        let frame = Frame::popup(&ctx.global_style()).inner_margin(16);
+        let modal = Modal::new(Id::unique("dialog")).frame(frame);
+        let response = modal.show(ctx, |ui| {
+            ui.set_width(300.0);
+            let title = match (&dialog, self.form.library_allow, self.form.tag_allow) {
+                (Dialog::Libraries { .. }, false, _) => "Library Denylist",
+                (Dialog::Libraries { .. }, true, _) => "Library Allowlist",
+                (Dialog::Tags { .. }, _, false) => "Tag Denylist",
+                (Dialog::Tags { .. }, _, true) => "Tag Allowlist",
             };
-            header(ui, if allow { "Allowlist" } else { "Denylist" });
+            section(ui, title);
             match &mut dialog {
                 Dialog::Libraries {
                     loading,
@@ -903,7 +982,7 @@ impl App {
                         Ok(libraries) => {
                             for library in libraries {
                                 let mut on = selected.contains(&library.id);
-                                if checkbox(ui, &mut on, &library.name).changed() {
+                                if toggle(ui, &mut on, &library.name).changed() {
                                     selected.retain(|id| *id != library.id);
                                     if on {
                                         selected.push(library.id.clone());
@@ -917,7 +996,7 @@ impl App {
                     });
                     let ready = loading.is_none() && found.is_ok();
                     ui.add_enabled_ui(ready, |ui| {
-                        save = wide_button(ui, "Save Selection").clicked();
+                        save = save_button(ui).clicked();
                     });
                 }
                 Dialog::Tags { input, tags } => {
@@ -941,11 +1020,13 @@ impl App {
                     list.auto_shrink([false, true]).show(ui, |ui| {
                         tags.retain(|tag| {
                             let mut keep = true;
-                            checkbox(ui, &mut keep, tag);
+                            row(ui, tag, "", |ui| {
+                                keep = !button(ui, "Remove", vec2(72.0, ROW)).clicked();
+                            });
                             keep
                         });
                     });
-                    save = wide_button(ui, "Save Selection").clicked();
+                    save = save_button(ui).clicked();
                 }
             }
         });
@@ -969,41 +1050,37 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        let bar = Frame::new()
+            .fill(BAR)
+            .inner_margin(Margin::symmetric(24, 0));
+        Panel::top("bar")
+            .exact_size(54.0)
+            .resizable(false)
+            .frame(bar)
+            .show(ui, |ui| self.top_bar(ui));
+        Panel::bottom("log")
+            .exact_size(136.0)
+            .resizable(false)
+            .frame(bar.inner_margin(Margin::symmetric(24, 8)))
+            .show(ui, |ui| self.log_panel(ui));
         let margin = Margin {
-            left: 25,
-            right: 25,
-            top: 6,
-            bottom: 14,
+            left: 24,
+            right: 24,
+            top: 16,
+            bottom: 8,
         };
         egui::CentralPanel::default()
             .frame(Frame::new().fill(BACKGROUND).inner_margin(margin))
             .show(ui, |ui| {
-                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                    let text = if self.connected {
-                        "Disconnect"
-                    } else {
-                        "Connect"
-                    };
-                    if button(ui, text, vec2(130.0, ROW)).clicked() {
-                        if self.connected {
-                            self.send("disconnect");
-                        } else {
-                            self.save();
-                            self.apply_at = None;
-                            self.send("connect");
+                ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.x = 40.0;
+                    ui.columns(3, |columns| {
+                        for ui in columns.iter_mut() {
+                            ui.spacing_mut().item_spacing.x = 8.0;
                         }
-                    }
-                    ui.add_space(4.0);
-                    ui.with_layout(Layout::top_down(Align::Min), |ui| {
-                        ui.spacing_mut().item_spacing.x = 28.0;
-                        ui.columns(3, |columns| {
-                            for ui in columns.iter_mut() {
-                                ui.spacing_mut().item_spacing.x = 8.0;
-                            }
-                            self.jellyfin_column(&mut columns[0]);
-                            self.artwork_column(&mut columns[1]);
-                            self.system_column(&mut columns[2]);
-                        });
+                        self.jellyfin_column(&mut columns[0]);
+                        self.artwork_column(&mut columns[1]);
+                        self.system_column(&mut columns[2]);
                     });
                 });
             });
