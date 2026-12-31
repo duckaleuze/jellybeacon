@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  appimage:
+    # An old version, so that the program also runs on older systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: test "$TAG" = "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo test --locked
+      - run: packaging/appimage.sh
+      - run: target/appimage/*.AppImage --appimage-extract-and-run --version
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd target/appimage
+          {
+            echo "Download the AppImage, make it executable and open it."
+            echo
+            echo "SHA-256:"
+            echo '```'
+            cat ./*.sha256
+            echo '```'
+          } > notes.md
+          gh release create "$TAG" ./*.AppImage ./*.sha256 --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Jellybeacon ${TAG#v}" --notes-file notes.md

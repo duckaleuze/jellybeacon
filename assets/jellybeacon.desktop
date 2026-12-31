@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Jellybeacon
+GenericName=Discord Rich Presence for Jellyfin
+Comment=Show what you are playing on Jellyfin in your Discord status
+Exec=jellybeacon
+Icon=jellybeacon
+Terminal=false
+StartupNotify=false
+StartupWMClass=jellybeacon
+Categories=Network;
+Keywords=jellyfin;discord;rpc;status;

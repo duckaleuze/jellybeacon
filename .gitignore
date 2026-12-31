@@ -1,0 +1,9 @@
+/target
+*.log
+.env
+.env.*
+*.pem
+*.key
+# Settings hold API keys. Only the empty template belongs here.
+*.ini
+!/jellybeacon.ini
