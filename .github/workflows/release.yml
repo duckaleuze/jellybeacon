@@ -7,7 +7,30 @@ on:
 permissions: {}
 
 jobs:
+  # Alpine Linux has another C library (musl), so it gets its own build.
+  alpine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.25 sh -euc '
+            apk add --no-cache build-base cargo python3 >/dev/null
+            cargo test --locked
+            packaging/alpine.sh
+            target/alpine/Jellybeacon-*-musl/jellybeacon --version'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: alpine
+          path: target/alpine/*.tar.gz*
+          if-no-files-found: error
+
   appimage:
+    needs: alpine
     # An old version, so that the program also runs on older systems.
     runs-on: ubuntu-22.04
     timeout-minutes: 40
@@ -28,6 +51,11 @@ jobs:
       - run: cargo test --locked
       - run: packaging/appimage.sh
       - run: target/appimage/*.AppImage --appimage-extract-and-run --version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: alpine
+          path: target/appimage
+      - run: cd target/appimage && sha256sum -c ./*.sha256
       - name: Get the release notes
         run: |
           awk -v title="## ${TAG#v}" '/^## /{on = $0 == title; next} on' CHANGELOG.md > notes.md
@@ -37,6 +65,7 @@ jobs:
             echo '```'
             cat target/appimage/*.sha256
             echo '```'
+            echo "The file with \`musl\` is only for Alpine Linux."
           } >> notes.md
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

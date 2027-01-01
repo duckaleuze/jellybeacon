@@ -28,8 +28,8 @@ jobs:
             packages: apt-get update && apt-get install -y git gcc libc6-dev rustup && rustup default stable
           - image: fedora:latest
             packages: dnf install -y git gcc cargo
-          - image: opensuse/tumbleweed:latest
-            packages: zypper -n install git gcc cargo
+          - image: alpine:3.25
+            packages: apk add --no-cache git build-base cargo
     name: build, ${{ matrix.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["ubuntu:22.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"]
+        image: ["ubuntu:22.04", "debian:13", "fedora:latest", "archlinux:latest", "alpine:3.25"]
     name: download, ${{ matrix.image }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -78,7 +78,7 @@ jobs:
             if command -v apt-get; then apt-get update && apt-get install -y curl
             elif command -v dnf; then dnf install -y curl tar gzip
             elif command -v pacman; then pacman -Syu --noconfirm --needed curl
-            else zypper -n install curl tar gzip; fi >/dev/null
+            else apk add --no-cache curl libgcc; fi >/dev/null
             sh < /src/install.sh
             jellybeacon --version
             sh < /src/install.sh | grep "already the latest"
