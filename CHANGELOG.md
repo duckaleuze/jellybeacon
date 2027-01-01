@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+* A new logo: a jellyfish that is a lighthouse. The tray icon is now easy to see on dark
+  panels too, and its light is off while disconnected.
+
 ## 0.2.2
 
 ### New

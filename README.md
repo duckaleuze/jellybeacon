@@ -160,12 +160,11 @@ MIT License, see [NOTICE](NOTICE).
 
 ### Credits
 
-The code was written by an AI (Claude) at the direction of duckaleuze.
+The code was written and the logo drawn by an AI (Claude) at the direction of duckaleuze.
 
-The logo was made by duckaleuze. It is based on the
-[Jellyfin logo](https://github.com/jellyfin/jellyfin-ux) by the Jellyfin contributors
-and the Discord logo. The images in `assets/discord` show the Jellyfin logo on a dark
-background. The Jellyfin logo and these adaptations of it are under
+The images in `assets/discord`, which are shown in Discord, have the
+[Jellyfin logo](https://github.com/jellyfin/jellyfin-ux) by the Jellyfin contributors on a
+dark background. The Jellyfin logo and these adaptations of it are under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Logos and names are
 trademarks of their owners.
 
