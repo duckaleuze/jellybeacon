@@ -12,6 +12,7 @@
 
 * The settings window could not be opened after updating the program while it was
   running.
+* The library for the tray icon is updated, as older versions could freeze in rare cases.
 
 ## 0.2.0
 
