@@ -160,7 +160,7 @@ MIT License, see [NOTICE](NOTICE).
 
 ### Credits
 
-The code was written and the logo drawn by an AI (Claude) at the direction of duckaleuze.
+The code was written by an AI (Claude) at the direction of duckaleuze.
 
 The images in `assets/discord`, which are shown in Discord, have the
 [Jellyfin logo](https://github.com/jellyfin/jellyfin-ux) by the Jellyfin contributors on a
