@@ -6,21 +6,25 @@ Shows what you are watching or listening to on [Jellyfin](https://jellyfin.org/)
 in your Discord status. For Linux.
 
 * Movies, shows, music and live TV, with posters and album covers.
-* Runs in the background with a tray icon, using little memory.
+* Runs in the background with a tray icon, using [little memory](#memory-use).
 * Signs in with Quick Connect or an API key.
 * Can hide chosen libraries, tags and kinds of media.
 
-## Memory use
-
-![Memory use over time: about 8 MB in the background, about 41 MB in total while the settings window is open, and about 8 MB again after closing it](assets/memory.svg)
-
-The settings window is a separate process, so its memory is given back when you
-close it. This was measured over 90 seconds with version 0.1.0 on KDE Plasma, while
-an episode was playing on a test server. It is the proportional set size (PSS), in
-which memory shared with other programs is divided among them. It varies a little
-between systems, and the AppImage uses about 13 MB more.
+**[Install](#install)** · **[Build](#build)** · **[Usage](#usage)** · **[Settings](#settings)** ·
+**[Memory use](#memory-use)** · **[Privacy](#privacy)** · **[License](#license)** ·
+**[Changelog](CHANGELOG.md)**
 
 ## Install
+
+| | Best for |
+| --- | --- |
+| [1. Install script](#1-install-script-recommended) | Most people. Installs and updates with one command. |
+| [2. AppImage](#2-appimage) | Read-only systems such as SteamOS, or trying it without installing. |
+| [3. Binary](#3-binary) | Putting the program where you want it. |
+| [Build](#build) | Compiling it yourself. |
+
+The downloads are for normal 64-bit PCs (`x86_64`, Intel and AMD) with a distribution from 2022
+or later (glibc 2.35), or [Alpine Linux](#alpine-linux). Wayland and X11 both work.
 
 ### 1. Install script (recommended)
 
@@ -33,26 +37,26 @@ your password. **To update, run the same command again.** To uninstall:
 
 ### 2. AppImage
 
-Nothing to install, so it is also the one for read-only systems such as SteamOS. Get it from the
-[latest release](https://github.com/duckaleuze/jellybeacon/releases/latest), make it executable and run it.
-It uses about 13 MB more memory, because another process keeps the AppImage open.
-Not for Alpine Linux.
+Get it from the [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest),
+make it executable and run it. It [uses more memory](#memory-use) than the others. Not for Alpine Linux.
 
 ### 3. Binary
 
 Get `Jellybeacon-*.tar.gz` from the [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest),
-unpack it and run `jellybeacon`. On Alpine Linux, take the one ending in `-musl`.
+unpack it and run `jellybeacon`.
 
-### Requirements
+### Alpine Linux
 
-The downloads are for normal 64-bit PCs (`x86_64`, Intel and AMD) with a distribution from 2022
-or later (glibc 2.35). Wayland and X11 both work.
+Alpine has its own build, because it uses musl instead of glibc. The install script picks the
+right one; it needs `curl` and `libgcc` (`doas apk add curl libgcc`). If you download the binary
+yourself, take the one ending in `-musl`.
 
-**Alpine Linux** has its own build, because it uses musl instead of glibc. The install script picks
-the right one; it needs `curl` and `libgcc` (`doas apk add curl libgcc`).
+### Checking a download
 
 GitHub builds and signs the releases from the code here ([how](.github/workflows/release.yml)).
-To check a file you downloaded: `gh attestation verify FILE --repo duckaleuze/jellybeacon`
+To check a file you downloaded:
+
+    gh attestation verify FILE --repo duckaleuze/jellybeacon
 
 ## Build
 
@@ -78,21 +82,34 @@ And in it:
 
 ## Usage
 
-Open Jellybeacon from your application launcher, enter the address of your Jellyfin
-server and click Connect. Leave the API key and username blank to sign in with Quick
-Connect.
+1. Open Jellybeacon from your application launcher.
+2. Enter the address of your Jellyfin server.
+3. Click **Connect**. Leave the API key and username blank to sign in with Quick Connect.
 
-Click the tray icon or open it again to show the settings window. For servers and
-other uses without a desktop, run `jellybeacon --headless`. See `jellybeacon --help`
-for more options.
+It then keeps running in the background. Click the tray icon or open it again to show the
+settings window.
+
+### Without a desktop
+
+For servers and similar, run `jellybeacon --headless`. See `jellybeacon --help` for more options.
 
 ## Settings
 
-Everything in the settings window has a tooltip. Settings are stored in
-`~/.config/jellybeacon/jellybeacon.ini`, next to the log, `jellybeacon.log`. Both can
-only be read by you, as they contain API keys and your viewing history.
+Everything in the settings window has a tooltip.
 
-A few settings are only in the file:
+### Files
+
+Both are in `~/.config/jellybeacon` and can only be read by you, as they contain API keys and
+your viewing history.
+
+| File | Contents |
+| --- | --- |
+| `jellybeacon.ini` | Settings |
+| `jellybeacon.log` | Log |
+
+### Advanced settings
+
+These are only in `jellybeacon.ini`:
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -105,7 +122,26 @@ A few settings are only in the file:
 | `DISCORD_CLIENT_ID` | | The Discord application to use, which provides the name and the images in `assets/discord`. |
 | `JELLYFIN_DEVICE_ID` | | The device ID to use instead of a generated one. |
 
-## Services it contacts
+## Memory use
+
+![Memory in megabytes. Installed: 8 in the background, 43 with the settings window open and 9 after closing it. AppImage: 21, 59 and 25.](assets/memory.svg)
+
+The settings window is a separate process, so its memory is given back when you close it.
+
+<details>
+<summary>How this was measured</summary>
+
+With version 0.2.2 on KDE's window manager (KWin 6.8.4) and an AMD graphics card, in January 2027,
+while an episode was playing on a test server. The numbers are the middle value of three runs, with
+all processes of Jellybeacon included. They are the proportional set size (PSS), in which memory
+shared with other programs is divided among them. They vary a little between systems, and for the
+AppImage also between runs.
+
+</details>
+
+## Privacy
+
+Jellybeacon contacts:
 
 * Your Jellyfin server.
 * [TMDB](https://www.themoviedb.org/), if you enter an API key for it.
@@ -121,6 +157,8 @@ server, if it uses HTTPS, and with poster padding they go through
 
 [GNU General Public License, version 3](LICENSE). Parts come from software under the
 MIT License, see [NOTICE](NOTICE).
+
+### Credits
 
 The code was written by an AI (Claude) at the direction of duckaleuze.
 
