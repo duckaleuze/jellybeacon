@@ -36,15 +36,22 @@ fn jellyfin(sessions: Arc<Mutex<Value>>) -> u16 {
             thread::spawn(move || {
                 let mut path = String::new();
                 let mut authorized = false;
-                for line in BufReader::new(&stream).lines().map_while(Result::ok) {
+                let mut length = 0;
+                let mut reader = BufReader::new(&stream);
+                for line in reader.by_ref().lines().map_while(Result::ok) {
                     if path.is_empty() {
                         path = line.split(' ').nth(1).unwrap_or("").to_owned();
                     }
                     authorized |= line.contains("Token=\"secret\"");
+                    if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap();
+                    }
                     if line.is_empty() {
                         break;
                     }
                 }
+                // Closing a connection with unread data can discard the answer.
+                let _ = reader.read_exact(&mut vec![0; length]);
                 let body = match path.split('?').next().unwrap() {
                     "/QuickConnect/Initiate" => Some(json!({ "Secret": "s3", "Code": "123456" })),
                     "/QuickConnect/Connect" if path.ends_with("?secret=s3") => {
@@ -141,7 +148,10 @@ impl Setup {
         *self.sessions.lock().unwrap() = sessions;
         self.activities
             .recv_timeout(Duration::from_secs(10))
-            .expect("an activity")
+            .unwrap_or_else(|e| {
+                let log = std::fs::read_to_string(self._dir.path().join("test.log"));
+                panic!("no activity ({e}), log:\n{}", log.unwrap_or_default())
+            })
     }
 }
 
