@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Build the AppImage and its checksum into target/appimage.
+# Build the AppImage, an archive with the plain program for install.sh, and their
+# checksums into target/appimage. The result needs the glibc of this system or a
+# newer one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 out=target/appimage
 dir=$out/AppDir
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-name=Jellybeacon-$version-x86_64.AppImage
+name=Jellybeacon-$version-x86_64
 
 fetch() {
     curl --fail --silent --show-error --location --proto '=https' -o "$out/$1" "$2"
@@ -35,6 +37,15 @@ ln -s usr/share/icons/hicolor/256x256/apps/jellybeacon.png "$dir/jellybeacon.png
 ln -s jellybeacon.png "$dir/.DirIcon"
 
 ARCH=x86_64 "$out/appimagetool" --appimage-extract-and-run --no-appstream \
-    --runtime-file "$out/runtime" "$dir" "$out/$name"
+    --runtime-file "$out/runtime" "$dir" "$out/$name.AppImage"
+
+mkdir "$out/$name"
+cp "$dir/usr/bin/jellybeacon" assets/jellybeacon.desktop "$dir"/usr/share/doc/jellybeacon/* \
+    "$out/$name/"
+cp assets/icon.png "$out/$name/jellybeacon.png"
+tar -czf "$out/$name.tar.gz" --owner=0 --group=0 -C "$out" "$name"
+
 cd "$out"
-sha256sum "$name" | tee "$name.sha256"
+for file in "$name.AppImage" "$name.tar.gz"; do
+    sha256sum "$file" | tee "$file.sha256"
+done

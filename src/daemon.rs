@@ -22,11 +22,11 @@ use std::thread::{self, JoinHandle};
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::StandardItem;
 
-use crate::Options;
 use crate::config::Config;
 use crate::log::{self, error, info, warning};
 use crate::presence;
 use crate::signal::{Exit, Signal};
+use crate::{Options, autostart};
 
 enum Event {
     Connect,
@@ -318,7 +318,7 @@ impl Daemon {
             log::broadcast("focus");
             return;
         }
-        let command = std::env::current_exe().and_then(|exe| {
+        let command = autostart::current_exe().and_then(|exe| {
             let mut command = Command::new(exe);
             command
                 .arg("--settings")

@@ -11,6 +11,22 @@ fn path() -> PathBuf {
     config_home().join("autostart/jellybeacon.desktop")
 }
 
+/// The path of this program.
+pub fn current_exe() -> io::Result<PathBuf> {
+    std::env::current_exe().map(without_deleted)
+}
+
+/// Linux adds a note to the path once the file has been replaced by an update.
+fn without_deleted(exe: PathBuf) -> PathBuf {
+    match exe
+        .to_str()
+        .and_then(|path| path.strip_suffix(" (deleted)"))
+    {
+        Some(path) if !exe.exists() => path.into(),
+        _ => exe,
+    }
+}
+
 /// The file to start. An AppImage runs from a temporary folder, so in that case
 /// it is the AppImage itself.
 fn program(exe: PathBuf, appdir: Option<OsString>, appimage: Option<OsString>) -> PathBuf {
@@ -23,7 +39,7 @@ fn program(exe: PathBuf, appdir: Option<OsString>, appimage: Option<OsString>) -
 
 fn exec_line() -> io::Result<String> {
     let exe = program(
-        std::env::current_exe()?,
+        current_exe()?,
         std::env::var_os("APPDIR"),
         std::env::var_os("APPIMAGE"),
     );
@@ -86,6 +102,13 @@ pub fn set(enabled: bool) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn finds_the_program_after_an_update() {
+        let clean = |path: &str| super::without_deleted(path.into());
+        assert_eq!(clean("/no/such/j (deleted)").to_str(), Some("/no/such/j"));
+        assert_eq!(clean("/no/such/j").to_str(), Some("/no/such/j"));
+    }
+
     #[test]
     fn starts_the_appimage_itself() {
         let program = |exe: &str, dir: Option<&str>| {
