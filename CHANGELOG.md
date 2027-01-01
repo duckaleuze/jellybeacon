@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2
+
+### New
+
+* A download for Alpine Linux, which the install script picks by itself. Nothing changes
+  on other distributions.
+
 ## 0.2.1
 
 ### New

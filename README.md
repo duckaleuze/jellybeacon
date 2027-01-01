@@ -36,16 +36,20 @@ your password. **To update, run the same command again.** To uninstall:
 Nothing to install, so it is also the one for read-only systems such as SteamOS. Get it from the
 [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest), make it executable and run it.
 It uses about 13 MB more memory, because another process keeps the AppImage open.
+Not for Alpine Linux.
 
 ### 3. Binary
 
 Get `Jellybeacon-*.tar.gz` from the [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest),
-unpack it and run `jellybeacon`.
+unpack it and run `jellybeacon`. On Alpine Linux, take the one ending in `-musl`.
 
 ### Requirements
 
 The downloads are for normal 64-bit PCs (`x86_64`, Intel and AMD) with a distribution from 2022
 or later (glibc 2.35). Wayland and X11 both work.
+
+**Alpine Linux** has its own build, because it uses musl instead of glibc. The install script picks
+the right one; it needs `curl` and `libgcc` (`doas apk add curl libgcc`).
 
 GitHub builds and signs the releases from the code here ([how](.github/workflows/release.yml)).
 To check a file you downloaded: `gh attestation verify FILE --repo duckaleuze/jellybeacon`
@@ -59,7 +63,7 @@ Building needs Rust 1.95 or newer and a C compiler:
 | Arch, CachyOS | `sudo pacman -S --needed git base-devel rust` |
 | Debian 13, Ubuntu 24.04 | `sudo apt install git gcc libc6-dev rustup && rustup default stable` |
 | Fedora | `sudo dnf install git gcc cargo` |
-| openSUSE Tumbleweed | `sudo zypper install git gcc cargo` |
+| Alpine Linux 3.25 | `doas apk add git build-base cargo` |
 
 Then get the source code:
 

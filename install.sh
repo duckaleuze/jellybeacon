@@ -19,7 +19,9 @@ fail() {
 }
 
 root() {
-    if [ "$(id -u)" = 0 ]; then "$@"; else sudo "$@"; fi
+    if [ "$(id -u)" = 0 ]; then "$@"
+    elif command -v sudo >/dev/null; then sudo "$@"
+    else doas "$@"; fi
 }
 
 # The version of an installed or downloaded program, if it is Jellybeacon.
@@ -49,7 +51,10 @@ download() {
     [ "$arch" = x86_64 ] ||
         fail "There is no download for $arch. Get the source code and run ./install.sh --build"
     libc=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2) || true
-    if [ -z "$libc" ] || [ "$(printf '%s\n' 2.35 "$libc" | sort -V | head -n 1)" != 2.35 ]; then
+    musl=
+    if [ -z "$libc" ] && [ -e "/lib/ld-musl-$arch.so.1" ]; then
+        musl=-musl # Alpine Linux, which has its own download.
+    elif [ -z "$libc" ] || [ "$(printf '%s\n' 2.35 "$libc" | sort -V | head -n 1)" != 2.35 ]; then
         fail "The download needs glibc 2.35 or newer (distributions from 2022 on). This system has ${libc:-another C library}.
 Get the source code and run ./install.sh --build"
     fi
@@ -61,7 +66,7 @@ Get the source code and run ./install.sh --build"
         exit
     fi
 
-    name="Jellybeacon-$new-$arch"
+    name="Jellybeacon-$new-$arch$musl"
     echo "Downloading Jellybeacon $new..."
     cd "$tmp"
     curl -fsSLO "$releases/download/v$new/$name.tar.gz"
@@ -86,7 +91,7 @@ main() {
     "" | --build | --remove) ;;
     *) fail "Unknown option: $1. There are --build and --remove." ;;
     esac
-    [ "$(id -u)" = 0 ] || command -v sudo >/dev/null || fail "This needs sudo."
+    [ "$(id -u)" = 0 ] || command -v sudo >/dev/null || command -v doas >/dev/null || fail "This needs sudo or doas."
     old=
     if [ -e "$bin" ]; then
         old=$(version "$bin")
@@ -100,6 +105,11 @@ main() {
     trap 'rm -rf "$tmp"' EXIT
     if [ "${1:-}" = --build ]; then build; else download; fi
     new=$(version "$from/jellybeacon")
+    if [ -n "${musl:-}" ] && [ -z "$new" ]; then
+        fail "Nothing was installed, because Jellybeacon needs a few libraries first. To get them:
+
+    doas apk add libgcc"
+    fi
     [ -n "$new" ] || fail "Jellybeacon does not run on this system. Nothing was installed."
 
     root install -Dm755 "$from/jellybeacon" "$bin" </dev/null ||
