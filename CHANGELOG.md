@@ -1,0 +1,41 @@
+# Changelog
+
+## 0.2.1
+
+### New
+
+* An install script, which also updates and uninstalls.
+* A download with the plain program, for use without an AppImage.
+* Downloads are signed, so you can check that GitHub built them from the code here.
+
+### Fixed
+
+* The settings window could not be opened after updating the program while it was
+  running.
+
+## 0.2.0
+
+The settings window has a new look.
+
+### New
+
+* A flat, square design in near-black and orange, matching the logo.
+* A top bar with the status and the Connect button.
+* Switches instead of checkboxes, and shorter labels.
+* The log uses the full width of the window.
+* The library and tag buttons show how many are selected.
+
+### Improved
+
+* The window can be made shorter, and scrolls if needed. This helps on small screens.
+* The library and tag dialogs say which list you are editing.
+* Tags are removed with a button, instead of by unchecking them.
+
+## 0.1.1
+
+* A new logo.
+* The name and images in Discord now come from Jellybeacon's own Discord application.
+
+## 0.1.0
+
+The first release.
