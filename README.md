@@ -18,36 +18,59 @@ The settings window is a separate process, so its memory is given back when you
 close it. This was measured over 90 seconds with version 0.1.0 on KDE Plasma, while
 an episode was playing on a test server. It is the proportional set size (PSS), in
 which memory shared with other programs is divided among them. It varies a little
-between systems.
+between systems, and the AppImage uses about 13 MB more.
 
-## Installation
+## Install
 
-Download the AppImage and its `.sha256` file from the
-[latest release](https://github.com/duckaleuze/jellybeacon/releases/latest), for 64-bit
-x86 systems with glibc 2.35 or later. Check it, make it executable and open it:
+### 1. Install script (recommended)
 
-```
-sha256sum --check Jellybeacon-*.sha256
-chmod +x Jellybeacon-*.AppImage
-./Jellybeacon-*.AppImage
-```
+    curl -fsSL https://raw.githubusercontent.com/duckaleuze/jellybeacon/main/install.sh | sh
 
-### From source
+It downloads the latest release, checks it and installs it to `/usr/local`, so it asks for
+your password. **To update, run the same command again.** To uninstall:
 
-Needs Rust 1.95 or later and a C compiler.
+    curl -fsSL https://raw.githubusercontent.com/duckaleuze/jellybeacon/main/install.sh | sh -s -- --remove
 
-```
-cargo build --locked --release
-install -Dm755 target/release/jellybeacon -t ~/.local/bin
-install -Dm644 assets/icon.png ~/.local/share/icons/hicolor/256x256/apps/jellybeacon.png
-install -Dm644 assets/jellybeacon.desktop -t ~/.local/share/applications
-```
+### 2. AppImage
 
-KDE Plasma may not notice the new icon until you log in again. To refresh it now:
+Nothing to install, so it is also the one for read-only systems such as SteamOS. Get it from the
+[latest release](https://github.com/duckaleuze/jellybeacon/releases/latest), make it executable and run it.
+It uses about 13 MB more memory, because another process keeps the AppImage open.
 
-```
-dbus-send --session --type=signal /KIconLoader org.kde.KIconLoader.iconChanged int32:0
-```
+### 3. Binary
+
+Get `Jellybeacon-*.tar.gz` from the [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest),
+unpack it and run `jellybeacon`.
+
+### Requirements
+
+The downloads are for normal 64-bit PCs (`x86_64`, Intel and AMD) with a distribution from 2022
+or later (glibc 2.35). Wayland and X11 both work.
+
+GitHub builds and signs the releases from the code here ([how](.github/workflows/release.yml)).
+To check a file you downloaded: `gh attestation verify FILE --repo duckaleuze/jellybeacon`
+
+## Build
+
+Building needs Rust 1.95 or newer and a C compiler:
+
+| | |
+| --- | --- |
+| Arch, CachyOS | `sudo pacman -S --needed git base-devel rust` |
+| Debian 13, Ubuntu 24.04 | `sudo apt install git gcc libc6-dev rustup && rustup default stable` |
+| Fedora | `sudo dnf install git gcc cargo` |
+| openSUSE Tumbleweed | `sudo zypper install git gcc cargo` |
+
+Then get the source code:
+
+    git clone https://github.com/duckaleuze/jellybeacon
+    cd jellybeacon
+
+And in it:
+
+    cargo run --release      try it without installing
+    ./install.sh --build     build it and install that
+    packaging/appimage.sh    make an AppImage (also needs curl and Python)
 
 ## Usage
 
