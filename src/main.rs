@@ -1,5 +1,10 @@
 //! Shows what you are playing on Jellyfin in your Discord status.
 
+// No console window on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg_attr(windows, path = "autostart_windows.rs")]
+#[cfg_attr(target_os = "macos", path = "autostart_macos.rs")]
 mod autostart;
 mod config;
 mod daemon;
@@ -7,10 +12,18 @@ mod discord;
 mod gui;
 mod http;
 mod jellyfin;
+#[cfg_attr(windows, path = "link_windows.rs")]
+mod link;
 mod log;
 mod metadata;
+#[cfg_attr(windows, path = "pipe_windows.rs")]
+mod pipe;
 mod presence;
 mod signal;
+#[cfg_attr(windows, path = "system_windows.rs")]
+mod system;
+#[cfg_attr(not(target_os = "linux"), path = "tray_desktop.rs")]
+mod tray;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -18,7 +31,7 @@ use std::sync::Arc;
 
 use lexopt::prelude::*;
 
-use crate::config::{Config, config_home};
+use crate::config::Config;
 use crate::signal::Signal;
 
 const HELP: &str = "\
@@ -50,7 +63,7 @@ enum Mode {
 }
 
 fn parse_args() -> Result<Option<(Mode, Options)>, lexopt::Error> {
-    let dir = config_home().join("jellybeacon");
+    let dir = system::config_home().join("jellybeacon");
     let mut mode = Mode::Background;
     let mut options = Options {
         ini_path: dir.join("jellybeacon.ini"),
@@ -61,10 +74,12 @@ fn parse_args() -> Result<Option<(Mode, Options)>, lexopt::Error> {
     while let Some(arg) = parser.next()? {
         match arg {
             Short('h') | Long("help") => {
+                system::attach_console();
                 println!("{HELP}");
                 return Ok(None);
             }
             Long("version") => {
+                system::attach_console();
                 println!("jellybeacon {}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
             }
@@ -95,6 +110,7 @@ fn parse_args() -> Result<Option<(Mode, Options)>, lexopt::Error> {
 }
 
 fn run_headless(options: &Options) -> ExitCode {
+    system::attach_console();
     match Config::load(&options.ini_path, &options.overrides) {
         Ok(config) => {
             log::configure(&config, &options.log_path);
@@ -111,6 +127,7 @@ fn main() -> ExitCode {
         Ok(Some(args)) => args,
         Ok(None) => return ExitCode::SUCCESS,
         Err(e) => {
+            system::attach_console();
             eprintln!("jellybeacon: {e}\nTry --help.");
             return ExitCode::from(2);
         }
@@ -119,7 +136,7 @@ fn main() -> ExitCode {
         .install_default()
         .is_err()
     {
-        eprintln!("jellybeacon: cannot set up encryption");
+        system::show_error("cannot set up encryption");
         return ExitCode::FAILURE;
     }
     match mode {

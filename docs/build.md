@@ -21,3 +21,14 @@ And in it:
     cargo run --release      try it without installing
     ./install.sh --build     build it and install that
     packaging/appimage.sh    make an AppImage (also needs curl and Python)
+
+## Windows and Mac
+
+Both need [Rust](https://rustup.rs). Windows also needs the C++ build tools from
+[Visual Studio](https://visualstudio.microsoft.com/downloads/), and a Mac needs Apple's tools
+(`xcode-select --install`). If it stops on Windows because NASM is missing, set
+`AWS_LC_SYS_PREBUILT_NASM` to `1`.
+
+    cargo run --release      try it
+    packaging/windows.sh     make the zip file, in Git Bash (also needs Python)
+    packaging/macos.sh       make the zip file, with the app inside

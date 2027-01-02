@@ -83,7 +83,7 @@ impl<'a> Worker<'a> {
         if metadata.has_tmdb() {
             metadata.check_tmdb();
         } else if config.always_tmdb {
-            warning!("Missing TMDB API Key");
+            warning!("TMDB needs an API key");
         }
         jellyfin.listen(signal, config.polling_rate);
         Ok(Worker {
@@ -121,7 +121,7 @@ impl<'a> Worker<'a> {
             match self.jellyfin.sessions() {
                 Ok(sessions) => self.update(&sessions, now())?,
                 Err(e) => {
-                    debug!("Session Error ({e})");
+                    debug!("Session error: {e}");
                     let retry = self.config.polling_rate;
                     self.jellyfin.connect(self.signal, self.ini_path, retry)?;
                 }
@@ -166,7 +166,7 @@ impl<'a> Worker<'a> {
                 .last_packet
                 .is_none_or(|packet| now() >= packet + self.config.session_timeout);
             if self.shown && expired {
-                self.clear("Activity Cleared", false)?;
+                self.clear("Status cleared", false)?;
             }
             return Ok(());
         };
@@ -185,7 +185,7 @@ impl<'a> Worker<'a> {
             let since = *self.paused_since.get_or_insert_with(now);
             if now() - since >= self.config.paused_timeout {
                 if self.shown {
-                    self.clear("Activity Cleared (Paused Timeout)", true)?;
+                    self.clear("Status cleared, paused for too long", true)?;
                 }
                 return Ok(());
             }
@@ -221,7 +221,7 @@ impl<'a> Worker<'a> {
 
         if end.is_some_and(|end| now() >= end as f64 + self.config.stale_grace_period) {
             if self.shown {
-                self.clear("Activity Cleared (Stale Session)", false)?;
+                self.clear("Status cleared, playback ended", false)?;
             }
             return Ok(());
         }
@@ -246,7 +246,7 @@ impl<'a> Worker<'a> {
             let permitted = self.permitted(item);
             if permitted != Some(true) {
                 self.card = None;
-                if self.shown && !self.clear("Activity Cleared", false)? {
+                if self.shown && !self.clear("Status cleared", false)? {
                     return Ok(());
                 }
                 // If it could not be determined, try again next time.
@@ -257,7 +257,7 @@ impl<'a> Worker<'a> {
             }
             let Some(card) = self.card(item) else {
                 if !self.warned_missing {
-                    warning!("Missing Name in Session Data");
+                    warning!("Jellyfin didn't say what is playing");
                     self.warned_missing = true;
                 }
                 return Ok(());
@@ -271,9 +271,9 @@ impl<'a> Worker<'a> {
         if changed || position_found || jump.is_some() || pause_changed {
             self.pending = true;
             if pause_changed && self.shown {
-                verbose!("PlayState {}", if paused { "Paused" } else { "Resumed" });
+                verbose!("{}", if paused { "Paused" } else { "Resumed" });
             } else if let Some(delta) = jump {
-                verbose!("Seek Detected ({delta:+}s)");
+                verbose!("Jumped by {delta:+} s");
             }
         }
         if self.pending && !self.cooling_down() {
@@ -330,7 +330,7 @@ impl<'a> Worker<'a> {
         match self.jellyfin.get::<Item>(&format!("/Items/{id}")) {
             Ok(channel) => channel.current_program.map(|program| *program),
             Err(e) => {
-                error!("Program Retrieval Error ({e})");
+                error!("Cannot get the program: {e}");
                 None
             }
         }
@@ -346,7 +346,7 @@ impl<'a> Worker<'a> {
         let ancestors: Vec<Item> = match self.jellyfin.get(&format!("/Items/{id}/Ancestors")) {
             Ok(ancestors) => ancestors,
             Err(e) => {
-                error!("Ancestor Retrieval Error ({e})");
+                error!("Cannot get the library: {e}");
                 return None;
             }
         };
@@ -400,7 +400,7 @@ impl<'a> Worker<'a> {
         self.jellyfin
             .get(&format!("/Items/{id}"))
             .unwrap_or_else(|e| {
-                debug!("Failed to Fetch Details of {id} ({e})");
+                debug!("Cannot get the details of {id}: {e}");
                 Item::default()
             })
     }
@@ -435,7 +435,7 @@ impl<'a> Worker<'a> {
         let has_tmdb = self.metadata.has_tmdb();
         let mut tmdb_id = series.tmdb_id();
         if tmdb_id.is_none() && has_tmdb {
-            warning!("No TMDB ID Found. Searching...");
+            warning!("No TMDB ID, searching");
             tmdb_id = (self.metadata).find_series(series_name, series.production_year);
         }
 
@@ -491,7 +491,7 @@ impl<'a> Worker<'a> {
         let has_tmdb = self.metadata.has_tmdb();
         let mut tmdb_id = item.tmdb_id();
         if tmdb_id.is_none() && has_tmdb {
-            warning!("No TMDB ID Found. Searching...");
+            warning!("No TMDB ID, searching");
             tmdb_id = self.metadata.find_movie(name, item.production_year);
         }
         let mut image = None;
@@ -549,7 +549,7 @@ impl<'a> Worker<'a> {
             && self.config.search_musicbrainz
             && let (Some(artist), Some(album)) = (&item.album_artist, &album)
         {
-            warning!("No MusicBrainz ID Found. Searching...");
+            warning!("No MusicBrainz ID, searching");
             group_id = self.metadata.find_release_group(artist, album);
         }
 
@@ -645,7 +645,7 @@ impl<'a> Worker<'a> {
                 .map(clean_title)
                 .filter(|name| !name.is_empty());
             if let Some(name) = name {
-                warning!("No TMDB ID Found. Searching...");
+                warning!("No TMDB ID, searching");
                 if !is_movie {
                     series_id = self.metadata.find_series(&name, None);
                 }
@@ -735,14 +735,14 @@ impl<'a> Worker<'a> {
 
     fn send(&mut self, activity: Value, summary: String, paused: bool) -> Result<(), Exit> {
         if self.shown_summary != summary {
-            info!("\"{summary}\"");
+            info!("Now showing {summary}");
         }
         match self.discord.set_activity(Some(activity)) {
             Ok(()) => {}
             // It would be refused again, so there is no point in retrying.
-            Err(discord::Error::Rejected(e)) => error!("RPC Update Error: {e}"),
+            Err(discord::Error::Rejected(e)) => error!("Cannot update the status: {e}"),
             Err(discord::Error::Connection(e)) => {
-                error!("RPC Update Error: {e}");
+                error!("Cannot update the status: {e}");
                 return self.reconnect_discord();
             }
         }
@@ -760,9 +760,9 @@ impl<'a> Worker<'a> {
         }
         match self.discord.set_activity(None) {
             Ok(()) => {}
-            Err(discord::Error::Rejected(e)) => error!("RPC Clear Error: {e}"),
+            Err(discord::Error::Rejected(e)) => error!("Cannot clear the status: {e}"),
             Err(discord::Error::Connection(e)) => {
-                error!("RPC Clear Error: {e}");
+                error!("Cannot clear the status: {e}");
                 self.reconnect_discord()?;
                 return Ok(false);
             }
@@ -801,11 +801,11 @@ fn connect_discord(config: &Config, signal: &Signal) -> Result<Discord, Exit> {
     loop {
         match Discord::connect(client_id) {
             Ok(discord) => {
-                info!("Connected to Discord Client");
+                info!("Connected to Discord");
                 return Ok(discord);
             }
             Err(discord::Error::Connection(e) | discord::Error::Rejected(e)) if first => {
-                error!("Discord Client Connection Error ({e}). Retrying...");
+                error!("Cannot reach Discord, trying again: {e}");
             }
             Err(_) => {}
         }

@@ -1,11 +1,11 @@
-//! Starting together with the desktop session.
+//! Starting together with the desktop session on Linux.
 
 use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::PathBuf;
 
-use crate::config::config_home;
+use crate::system::config_home;
 
 fn path() -> PathBuf {
     config_home().join("autostart/jellybeacon.desktop")

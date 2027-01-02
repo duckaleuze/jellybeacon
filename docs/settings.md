@@ -2,12 +2,12 @@
 
 [Back to Jellybeacon](../README.md)
 
-1. Open Jellybeacon from your application launcher.
+1. Open Jellybeacon.
 2. Enter the address of your Jellyfin server.
 3. Click **Connect**. Leave the API key and username blank to sign in with Quick Connect.
 
 It then keeps running in the background. Click the tray icon or open it again to show the
-settings window.
+window. On a Mac, the icon is in the menu bar.
 
 ## Without a desktop
 
@@ -15,12 +15,16 @@ For servers and similar, run `jellybeacon --headless`. See `jellybeacon --help` 
 
 ## Settings
 
-Everything in the settings window has a tooltip.
-
 ### Files
 
-Both are in `~/.config/jellybeacon` and can only be read by you, as they contain API keys and
-your viewing history.
+Settings > Advanced has a button for the settings file, and **Connection** one for the log. Only you can read
+them, as they contain API keys and your viewing history. They are here:
+
+| System | Folder |
+| --- | --- |
+| Linux | `~/.config/jellybeacon` |
+| Windows | `%APPDATA%\jellybeacon` |
+| Mac | `~/Library/Application Support/jellybeacon` |
 
 | File | Contents |
 | --- | --- |

@@ -4,8 +4,9 @@
 import json
 import pathlib
 import subprocess
+import sys
 
-TARGET = "x86_64-unknown-linux-gnu"
+TARGET = sys.argv[1] if len(sys.argv) > 1 else "x86_64-unknown-linux-gnu"
 NAMES = ("license", "licence", "copying", "copyright", "notice", "unlicense", "ofl", "ufl")
 
 metadata = json.loads(
@@ -37,9 +38,12 @@ for package in sorted((packages[i] for i in used), key=lambda p: (p["name"], p["
     folder = pathlib.Path(package["manifest_path"]).parent
     for path in sorted(folder.rglob("*")):
         if path.is_file() and path.name.lower().startswith(NAMES) and path.suffix != ".rs":
-            text = path.read_text(errors="replace").strip()
+            text = path.read_text(encoding="utf-8", errors="replace").strip()
             if text:
                 texts.setdefault(text, set()).add(name)
+
+font = pathlib.Path(__file__).parent.parent / "assets/fonts/OFL.txt"
+texts[font.read_text(encoding="utf-8").strip()] = {"Noto Sans"}
 
 for text, names in texts.items():
     print(f"\n{'-' * 80}\n{', '.join(sorted(names))}\n{'-' * 80}\n\n{text}")

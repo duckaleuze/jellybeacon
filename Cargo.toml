@@ -1,23 +1,23 @@
 [package]
 name = "jellybeacon"
-description = "Shows what you are playing on Jellyfin in your Discord status. Lightweight, for Linux."
-version = "0.2.3"
+description = "Shows what you are playing on Jellyfin in your Discord status. Lightweight, for Linux, Windows and Mac."
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.95"
 authors = ["duckaleuze"]
 repository = "https://github.com/duckaleuze/jellybeacon"
 readme = "README.md"
-keywords = ["jellyfin", "discord", "rpc", "linux"]
+keywords = ["jellyfin", "discord", "rpc"]
 categories = ["command-line-utilities", "multimedia"]
 license = "GPL-3.0-only"
 # Guard against an accidental `cargo publish`.
 publish = false
 
 [dependencies]
-eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "links", "clipboard", "system_fonts", "wayland", "x11"] }
+egui = { version = "0.38.1", default-features = false }
+egui_system_font_provider = "0.38.1"
 isolang = { version = "2.4.0", features = ["english_names", "list_languages"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
-ksni = { version = "0.4.0", features = ["blocking"] }
 lexopt = "0.3.2"
 png = "0.18.1"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
@@ -26,6 +26,43 @@ serde_json = "1.0.158"
 sha2 = "0.11.3"
 tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
 ureq = { version = "3.6.1", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "json"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.4.0", features = ["blocking"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+tray-icon = { version = "0.29.0", default-features = false }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "links", "clipboard", "wayland", "x11"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager"] }
+
+# Windows has its own window code, which draws with Direct3D instead of OpenGL.
+[target.'cfg(windows)'.dependencies]
+bytemuck = "1"
+egui = { version = "0.38.1", default-features = false, features = ["bytemuck"] }
+egui-winit = { version = "0.38.1", default-features = false, features = ["clipboard", "links"] }
+jiff = { version = "1.1.1", default-features = false, features = ["tzdb-bundle-platform"] }
+interprocess = "2.4.11"
+windows-registry = "0.101.0"
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_Console",
+    "Win32_System_Pipes",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Only used on Windows, to give the program its icon.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
 
 [dev-dependencies]
 tempfile = "3.27.0"
@@ -36,4 +73,8 @@ lto = "fat"
 codegen-units = 1
 
 [lints.rust]
-unsafe_code = "forbid"
+# Only allowed where the system can't be reached without it.
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

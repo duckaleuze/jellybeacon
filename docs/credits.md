@@ -15,6 +15,9 @@ dark background. The Jellyfin logo and these adaptations of it are under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Logos and names are
 trademarks of their owners.
 
+The text in the window is in [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic), licensed under the
+[SIL Open Font License](../assets/fonts/OFL.txt).
+
 Not affiliated with or endorsed by Jellyfin or Discord. This product uses the
 TMDB API but is not endorsed or certified by TMDB.
 

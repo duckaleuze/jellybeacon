@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+### New
+
+* Jellybeacon now also runs on Windows and on Macs with Apple silicon.
+* A new look, the same as in Jarvis and Jellyrust: pages on the left, and clearer names and
+  explanations for the settings.
+* 24 themes, any accent color, and rounded or square corners, in Settings > Appearance.
+* A new icon. In the tray it's grey while disconnected.
+* Messages in the log are easier to understand.
+
 ## 0.2.3
 
 * A new logo: a jellyfish that is a lighthouse. The tray icon is now easy to see on dark

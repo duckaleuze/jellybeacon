@@ -36,6 +36,27 @@ jobs:
         if: matrix.toolchain == 'stable'
       - run: cargo test --locked
 
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: stable
+      AWS_LC_SYS_PREBUILT_NASM: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      # One after the other, as the stand-ins for Discord need the same name on Windows.
+      - run: cargo test --locked -- --test-threads=1
+
   dependencies:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

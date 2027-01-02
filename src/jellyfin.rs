@@ -133,7 +133,7 @@ impl Jellyfin {
         let mut host = config.host.clone();
         if !host.is_empty() && !host.starts_with("http://") && !host.starts_with("https://") {
             host = find_protocol(&http, &host);
-            log::warning!("Missing URL Protocol: {host}");
+            log::info!("Using {host}");
         }
         Jellyfin {
             http,
@@ -181,7 +181,10 @@ impl Jellyfin {
         }
         self.find_user()?;
         if self.user_id.is_empty() {
-            return Err(Error::Parse(format!("User Not Found: {}", self.username)));
+            return Err(Error::Parse(format!(
+                "This user isn't on your server: {}",
+                self.username
+            )));
         }
         let views: Views = self.get(&format!("/Users/{}/Views", self.user_id))?;
         Ok(views.items)
@@ -199,13 +202,13 @@ impl Jellyfin {
     /// Sign in, retrying until the server can be reached.
     pub fn connect(&mut self, signal: &Signal, ini_path: &Path, retry: f64) -> Result<(), Exit> {
         if self.host.is_empty() {
-            error!("Missing Key in INI Config: JELLYFIN_HOST");
+            error!("Enter the address of your server and click Connect");
             return Err(Exit::Failed);
         }
         if self.api_key.is_empty() {
             self.quick_connect(signal, ini_path)?;
         } else if self.username.is_empty() {
-            error!("Missing Key in INI Config: JELLYFIN_USERNAME");
+            error!("Enter your username and click Connect");
             return Err(Exit::Failed);
         }
 
@@ -213,19 +216,19 @@ impl Jellyfin {
         loop {
             match self.try_connect() {
                 Ok(()) if self.user_id.is_empty() => {
-                    error!("Jellyfin User Not Found: {}", self.username);
+                    error!("This user isn't on your server: {}", self.username);
                     return Err(Exit::Failed);
                 }
                 Ok(()) => {
-                    info!("Connected to Jellyfin Server");
+                    info!("Connected to Jellyfin");
                     return Ok(());
                 }
                 Err(Error::Status(401)) => {
-                    error!("Jellyfin API Key Rejected (HTTP 401)");
-                    error!("Clear the API Key and Connect to Sign In With Quick Connect");
+                    error!("Jellyfin rejected the API key");
+                    error!("To sign in with Quick Connect, empty the API key and click Connect");
                     return Err(Exit::Failed);
                 }
-                Err(e) if first => error!("Jellyfin API Error ({e}). Retrying..."),
+                Err(e) if first => error!("Cannot reach Jellyfin, trying again: {e}"),
                 Err(_) => {}
             }
             first = false;
@@ -269,10 +272,10 @@ impl Jellyfin {
         let auth = self.auth();
         let url = format!("{}/QuickConnect/Initiate", self.host);
         let request: Request = self.http.post(&url, &auth, None).map_err(|e| {
-            error!("Failed to Initiate Quick Connect ({e})");
+            error!("Cannot start Quick Connect: {e}");
             Exit::Failed
         })?;
-        info!("Quick Connect Code: {}", request.code);
+        info!("Quick Connect code: {}", request.code);
         info!("{}/web/#/quickconnect", self.host);
 
         let url = format!("{}/QuickConnect/Connect", self.host);
@@ -281,7 +284,7 @@ impl Jellyfin {
             match self.http.get::<Progress>(&url, &query, Some(&auth)) {
                 Ok(progress) if progress.authenticated => break,
                 Err(Error::Status(404)) => {
-                    error!("Quick Connect Code Expired");
+                    error!("The Quick Connect code expired");
                     return Err(Exit::Failed);
                 }
                 _ => signal.sleep(5.0)?,
@@ -291,7 +294,7 @@ impl Jellyfin {
         let url = format!("{}/Users/AuthenticateWithQuickConnect", self.host);
         let body = json!({ "Secret": request.secret });
         let login: Login = self.http.post(&url, &auth, Some(body)).map_err(|e| {
-            error!("Failed to Retrieve User Access Token ({e})");
+            error!("Cannot sign in: {e}");
             Exit::Failed
         })?;
         self.api_key = login.access_token;
@@ -303,12 +306,9 @@ impl Jellyfin {
             ini.save(ini_path)
         });
         if let Err(e) = saved {
-            error!("Failed to Save INI Config ({e})");
+            error!("Cannot save the settings: {e}");
         }
-        info!(
-            "Successfully Authenticated via Quick Connect ({})",
-            self.username
-        );
+        info!("Signed in with Quick Connect as {}", self.username);
         log::broadcast("config");
         Ok(())
     }
@@ -336,7 +336,7 @@ impl Jellyfin {
                 if let Err(e) = result
                     && first
                 {
-                    debug!("WebSocket Error ({e})");
+                    debug!("WebSocket error: {e}");
                     first = false;
                 }
                 if signal.sleep(retry).is_err() {

@@ -3,12 +3,12 @@
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write;
-use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::config::Config;
+use crate::system;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
@@ -84,10 +84,9 @@ fn open(path: &Path) -> std::io::Result<File> {
         fs::create_dir_all(dir)?;
     }
     // The log says what you watch, so keep it private.
-    OpenOptions::new()
+    system::private(&mut OpenOptions::new())
         .create(true)
         .append(true)
-        .mode(0o600)
         .open(path)
 }
 
@@ -144,7 +143,7 @@ pub fn configure(config: &Config, path: &Path) {
         state.file = file.ok();
     }
     if let Some(e) = error {
-        write(Level::Warning, format!("Cannot Write Log File: {e}"));
+        write(Level::Warning, format!("Cannot write the log file: {e}"));
     }
 }
 

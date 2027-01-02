@@ -1,13 +1,14 @@
 <div align="center">
 
-<img src="assets/icon-papirus.svg" width="128" alt="">
+<img src="assets/jellybeacon.svg" width="128" alt="">
 
 # Jellybeacon
 
-**Shows what you're watching or listening to on Jellyfin in your Discord status. For Linux.**
+**Shows what you're watching or listening to on Jellyfin in your Discord status.**
 
-<a href="#install"><img src="assets/button-install.svg" height="44" alt="Install"></a>&nbsp;
-<a href="docs/install.md#2-appimage"><img src="assets/button-appimage.svg" height="44" alt="AppImage"></a>
+<a href="#linux"><img src="assets/button-linux.svg" height="44" alt="Get it for Linux"></a>&nbsp;
+<a href="#windows"><img src="assets/button-windows.svg" height="44" alt="Get it for Windows"></a>&nbsp;
+<a href="#mac"><img src="assets/button-mac.svg" height="44" alt="Get it for Mac"></a>
 
 <br>
 
@@ -22,29 +23,52 @@
 - **Movies, shows, music and live TV,** with posters and album covers
 - **Easy to set up:** sign in with Quick Connect or an API key
 - **Out of your way:** it runs in the background, with a tray icon
-- **Only what you want to show:** hide libraries, tags or kinds of media
 
-<img src="assets/settings.webp" alt="The settings window, with the server, the kinds of media to show, posters and Discord options">
+<img src="assets/settings.webp" alt="The window, with the address of the server and a log of what was shown in Discord">
+
+<table>
+<tr>
+<td width="50%" align="center"><img src="assets/filters.webp" alt="Switches for movies, shows, music and live TV, and buttons to choose libraries and tags"><br><b>Only what you want to show</b><br>Hide libraries, tags or kinds of media</td>
+<td width="50%" align="center"><img src="assets/themes.webp" alt="The same window in a light theme"><br><b>Your colors</b><br>24 themes, and any accent color</td>
+</tr>
+</table>
 
 ## Light on your computer
 
-<img src="assets/memory-use.svg" alt="Memory: 8 MB in the background, 43 MB with the settings window open and 9 MB after closing it.">
+<img src="assets/memory-use.svg" alt="Memory: 8 MB in the background, 44 MB with the settings window open and 8 MB after closing it.">
 
-Jellybeacon is written in Rust. [How it was measured](docs/memory.md)
+Jellybeacon is written in Rust. These numbers are from Linux. [How they were measured](docs/memory.md)
 
 ## Install
+
+Install it for your system, open Jellybeacon, enter the address of your Jellyfin server and click **Connect**. That's all.
+
+### Linux
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/duckaleuze/jellybeacon/main/install.sh | sh
 ```
 
-Run it again to update. There's also an [AppImage](docs/install.md#2-appimage) and a
-[plain program](docs/install.md#3-binary), and [how to uninstall](docs/install.md#1-install-script-recommended).
+Run it again to update. There's also an [AppImage and a plain program](docs/install.md#other-ways).
 
-Then open Jellybeacon, enter the address of your Jellyfin server and click **Connect**. That's all.
+### Windows
 
-It works on normal 64-bit PCs with a distribution from 2022 or later, on Wayland and X11, and has its own build for
-[Alpine Linux](docs/install.md#alpine-linux).
+For Windows 10 or newer. Get the `windows` zip file from the [latest release](https://github.com/duckaleuze/jellybeacon/releases/latest), extract it and open
+`jellybeacon.exe`. If Windows warns you, choose **More info**, then **Run anyway**.
+
+### Mac
+
+For Apple silicon (M1 or newer) and macOS 12 or newer, with [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask duckaleuze/tap/jellybeacon
+```
+
+The app isn't notarized by Apple, so this removes macOS's download mark from it. There's also a
+[zip file](docs/install.md#mac).
+
+The Windows and Mac versions are new, so please
+[say whether they work for you](https://github.com/duckaleuze/jellybeacon/issues).
 
 ---
 

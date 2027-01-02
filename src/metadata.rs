@@ -70,7 +70,7 @@ impl Metadata {
         for language in &config.tmdb_languages {
             let code = language_code(language).unwrap_or_else(|| language.clone());
             if code.len() != 2 || !code.bytes().all(|b| b.is_ascii_alphabetic()) {
-                warning!("Invalid ISO 639-1 Language \"{code}\"");
+                warning!("Unknown language: {code}");
             }
             languages.push(code);
         }
@@ -90,10 +90,10 @@ impl Metadata {
         let url = format!("{TMDB}/configuration");
         let query = [("api_key", self.tmdb_key.as_str())];
         match self.http.get::<serde::de::IgnoredAny>(&url, &query, None) {
-            Ok(_) => info!("Connected to TMDB API"),
-            Err(Error::Status(401)) => warning!("TMDB API Key Rejected (HTTP 401)"),
-            Err(Error::Status(429)) => warning!("TMDB API Rate Limit Exceeded (HTTP 429)"),
-            Err(e) => error!("TMDB API Error ({e})"),
+            Ok(_) => info!("Connected to TMDB"),
+            Err(Error::Status(401)) => warning!("TMDB rejected the API key"),
+            Err(Error::Status(429)) => warning!("Too many requests to TMDB"),
+            Err(e) => error!("TMDB error: {e}"),
         }
     }
 
@@ -128,19 +128,19 @@ impl Metadata {
                 Ok(found)
             }
             Err(Error::Status(404)) => {
-                verbose!("Not Found on {service}");
+                verbose!("Not found on {service}");
                 Err(Miss::NotFound)
             }
             Err(Error::Status(429)) => {
-                warning!("{service} Rate Limit Exceeded (HTTP 429)");
+                warning!("Too many requests to {service}");
                 Err(Miss::Failed)
             }
             Err(Error::Parse(e)) => {
-                error!("{service} Parsing Error ({e})");
+                error!("Cannot read the answer of {service}: {e}");
                 Err(Miss::Empty)
             }
             Err(e) => {
-                error!("{service} Error ({e})");
+                error!("{service} error: {e}");
                 Err(Miss::Failed)
             }
         }
@@ -209,7 +209,7 @@ impl Metadata {
             })
         };
         if result == Err(Miss::Empty) {
-            warning!("No Poster Available on TMDB");
+            warning!("TMDB has no poster");
         }
         result
     }

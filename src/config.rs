@@ -3,10 +3,10 @@
 
 use std::fs;
 use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
 use crate::log::{Level, warning};
+use crate::system;
 
 const TEMPLATE: &str = include_str!("../jellybeacon.ini");
 
@@ -78,10 +78,8 @@ impl Ini {
             }
             other => other?,
         };
-        if fs::metadata(path)?.permissions().mode() & 0o077 != 0 {
-            // Not possible if it belongs to someone else, which is fine.
-            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
-        }
+        // Not possible if it belongs to someone else, which is fine.
+        let _ = system::make_private(path);
         Ok(Ini::parse(&text))
     }
 
@@ -97,10 +95,9 @@ impl Ini {
         temp.push(format!(".{}.tmp", std::process::id()));
         let temp = PathBuf::from(temp);
         let _ = fs::remove_file(&temp);
-        let mut file = fs::OpenOptions::new()
+        let mut file = system::private(&mut fs::OpenOptions::new())
             .write(true)
             .create_new(true)
-            .mode(0o600)
             .open(&temp)?;
         let result = file
             .write_all(self.render().as_bytes())
@@ -168,7 +165,7 @@ impl Ini {
             Some("1" | "yes" | "true" | "on") => true,
             Some("0" | "no" | "false" | "off") => false,
             Some(_) => {
-                warning!("Invalid Value in INI Config: {key}");
+                warning!("Invalid value in the settings file: {key}");
                 default
             }
             None => default,
@@ -179,7 +176,7 @@ impl Ini {
         match self.get(key).map(str::parse) {
             Some(Ok(number)) => number,
             Some(Err(_)) => {
-                warning!("Invalid Value in INI Config: {key}");
+                warning!("Invalid value in the settings file: {key}");
                 default
             }
             None => default,
@@ -330,13 +327,6 @@ impl Config {
     }
 }
 
-pub fn config_home() -> PathBuf {
-    match std::env::var_os("XDG_CONFIG_HOME") {
-        Some(dir) if !dir.is_empty() => dir.into(),
-        _ => std::env::home_dir().unwrap_or_default().join(".config"),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -364,8 +354,10 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn saves_privately_and_through_symlinks() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let real = dir.path().join("real.ini");
         let link = dir.path().join("link.ini");
