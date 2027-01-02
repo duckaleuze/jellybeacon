@@ -58,7 +58,8 @@ def processes():
 
 
 def expect(what, background, window):
-    for _ in range(60):
+    end = time.monotonic() + 120
+    while time.monotonic() < end:
         found = processes()
         windows_open = sum("--settings" in line for line in found)
         if (len(found) - windows_open, windows_open) == (background, window):
@@ -147,7 +148,7 @@ expect("everything quits", 0, 0)
 assert "Cannot reach Discord" in (folder / "log.txt").read_text(encoding="utf-8")
 print("ok: it wrote its log")
 
-if windows or mac:
+if (windows or mac) and "NO_TASKBAR" not in os.environ:
     start()
     expect("it starts again", 1, 0)
     time.sleep(4)

@@ -39,6 +39,8 @@ jobs:
             runner: windows-2025
           - arch: arm64
             runner: windows-11-arm
+            # It's stuck at the welcome screen, so the tray icon can't be tried there.
+            no_taskbar: 1
     name: windows, ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -63,6 +65,7 @@ jobs:
           /c/Windows/System32/tar.exe -xf target/windows/*.zip -C plain
           ls -l plain/*
           plain/*/jellybeacon.exe --version | grep "^jellybeacon "
+          if [ -n "${{ matrix.no_taskbar }}" ]; then export NO_TASKBAR=1; fi
           python tests/try.py plain/*/jellybeacon.exe window.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
